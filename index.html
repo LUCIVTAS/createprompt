@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PromptSmith — Pembuat Prompt Multi‑Model</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg: #0f1020;
+      --panel: #14162b;
+      --panel-2: #1a1d37;
+      --text: #eef1ff;
+      --muted: #b6b9d3;
+      --primary: #7c4dff;
+      --accent: #00e5ff;
+      --ok: #00e676;
+      --warn: #ffd54f;
+      --danger: #ff5252;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      color:var(--text);
+      background: radial-gradient(1200px 600px at 10% 10%, #1f1147, transparent),
+                  radial-gradient(1200px 600px at 90% 20%, #0a3a52, transparent),
+                  radial-gradient(1200px 600px at 50% 100%, #30205c, transparent),
+                  var(--bg);
+    }
+    header{
+      position:sticky; top:0; z-index:10; backdrop-filter: blur(10px);
+      background: linear-gradient( to right, rgba(20,22,43,.85), rgba(26,29,55,.85));
+      border-bottom:1px solid rgba(255,255,255,.08);
+    }
+    .container{ max-width:1200px; margin:0 auto; padding:18px; }
+    .brand{ display:flex; align-items:center; gap:12px; }
+    .logo{ width:36px; height:36px; border-radius:12px; background: conic-gradient(from 0deg, #7c4dff, #00e5ff, #ffd54f, #ff5252, #7c4dff); box-shadow: var(--shadow); }
+    h1{ font-size:20px; margin:0; letter-spacing:.3px }
+    .grid{ display:grid; grid-template-columns: 1.2fr 1fr; gap:18px; align-items:start; }
+    .panel{ background: linear-gradient(180deg, var(--panel), var(--panel-2)); border:1px solid rgba(255,255,255,.06); border-radius:18px; padding:16px; box-shadow: var(--shadow); }
+    .panel h2{ margin:0 0 12px; font-size:16px }
+    label{ display:block; font-size:12px; color:var(--muted); margin:10px 0 6px; }
+    input[type="text"], input[type="password"], textarea, select{
+      width:100%; padding:12px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.08);
+      background:#0e1022; color:var(--text); outline:none; transition:.2s border;
+    }
+    textarea{ min-height:160px; resize:vertical; }
+    .row{ display:flex; gap:10px; }
+    .row > *{ flex:1 }
+    .chips{ display:flex; flex-wrap:wrap; gap:8px; }
+    .chip{ background:#0e1022; border:1px solid rgba(255,255,255,.08); padding:8px 10px; border-radius:999px; font-size:12px; cursor:pointer }
+    .chip.active{ background: linear-gradient(90deg, #7c4dff44, #00e5ff44); border-color:#7c4dff }
+    button{ cursor:pointer; border:none; border-radius:12px; padding:10px 14px; font-weight:600; color:#0b0d1a; background:linear-gradient(90deg, #7c4dff, #00e5ff); box-shadow: var(--shadow); transition: transform .08s ease-in-out }
+    button:hover{ transform: translateY(-1px) }
+    .btn-secondary{ background:#0e1022; color:var(--text); border:1px solid rgba(255,255,255,.10) }
+    .btn-danger{ background: linear-gradient(90deg, #ff5252, #ffd54f) }
+    .btn-ok{ background: linear-gradient(90deg, #00e676, #00e5ff) }
+    .tabs{ display:flex; gap:8px; flex-wrap:wrap; }
+    .tab{ padding:10px 12px; border-radius:12px; border:1px solid rgba(255,255,255,.10); background:#0e1022; color:var(--muted); cursor:pointer }
+    .tab.active{ color:var(--text); border-color:#7c4dff; background: linear-gradient(90deg, #7c4dff22, #00e5ff22) }
+    .small{ font-size:12px; color:var(--muted) }
+    .list{ display:grid; gap:10px; max-height:260px; overflow:auto }
+    .item{ padding:10px; border-radius:12px; border:1px solid rgba(255,255,255,.08); background:#0e1022 }
+    .item h4{ margin:0 0 6px; font-size:14px }
+    .kbd{ background:#0e1022; border:1px solid rgba(255,255,255,.1); padding:2px 6px; border-radius:6px }
+    .footer-bar{ display:flex; gap:10px; justify-content:space-between; align-items:center; margin-top:12px }
+    .right{ text-align:right }
+    .tag{ font-size:11px; padding:4px 8px; border-radius:999px; border:1px solid rgba(255,255,255,.1); color:var(--muted) }
+    .hide{ display:none }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container" style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+      <div class="brand">
+        <div class="logo"></div>
+        <div>
+          <h1>PromptSmith</h1>
+          <div class="small">Pembuat prompt multi‑model: Gambar · Teks · Musik/Video · Multimodal</div>
+        </div>
+      </div>
+      <div id="authArea" class="row" style="align-items:center; max-width:520px; width:100%"></div>
+    </div>
+  </header>
+
+  <main class="container" style="margin-top:18px; margin-bottom:60px;">
+    <div class="grid">
+      <!-- Builder Panel -->
+      <section class="panel">
+        <h2>🛠️ Builder Prompt</h2>
+
+        <label>Jenis Prompt</label>
+        <div class="tabs" id="typeTabs"></div>
+
+        <div class="row">
+          <div>
+            <label>Model / Platform Target</label>
+            <select id="modelSelect"></select>
+          </div>
+          <div>
+            <label>Template</label>
+            <select id="templateSelect"></select>
+          </div>
+        </div>
+
+        <div id="qaArea"></div>
+
+        <label>Hasil Prompt</label>
+        <textarea id="output" readonly placeholder="Prompt siap copy di sini..."></textarea>
+
+        <div class="footer-bar">
+          <div class="row" style="gap:8px;">
+            <button id="btnBuild" title="Bangun prompt dari jawaban Q&A (Ctrl/⌘+Enter)">Bangun Prompt</button>
+            <button id="btnCopy" class="btn-ok" title="Salin ke clipboard (Ctrl/⌘+C)">Copy</button>
+            <button id="btnSave" class="btn-secondary" title="Simpan prompt ke Library">Simpan</button>
+          </div>
+          <div class="small">Tips: tekan <span class="kbd">Ctrl</span>/<span class="kbd">⌘</span> + <span class="kbd">Enter</span> untuk membangun prompt.</div>
+        </div>
+      </section>
+
+      <!-- Library / Template / Import Export -->
+      <aside class="panel">
+        <h2>📚 Library & Template</h2>
+        <div class="row">
+          <input id="search" type="text" placeholder="Cari prompt / tag..." />
+          <button id="btnExport" class="btn-secondary">Export JSON</button>
+          <input id="fileImport" type="file" accept="application/json" class="hide"/>
+          <button id="btnImport" class="btn-secondary">Import JSON</button>
+        </div>
+        <div id="libraryList" class="list" style="margin-top:12px;"></div>
+      </aside>
+    </div>
+  </main>
+
+  <template id="tmplQASection">
+    <div class="qa-section">
+      <!-- dynamic Q&A inputs injected here -->
+    </div>
+  </template>
+
+  <script>
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+    // == Simple Auth (client-side, localStorage only) ==
+    const auth = {
+      key: 'ps_auth_user',
+      get user(){ return JSON.parse(localStorage.getItem(this.key) || 'null'); },
+      login(u){ localStorage.setItem(this.key, JSON.stringify(u)); renderAuth(); },
+      logout(){ localStorage.removeItem(this.key); renderAuth(); }
+    }
+
+    function renderAuth(){
+      const el = $('#authArea');
+      el.innerHTML = '';
+      if(auth.user){
+        el.innerHTML = `
+          <div class="small" style="text-align:right">
+            <div>Masuk sebagai <strong>${auth.user.username}</strong></div>
+            <div class="chips">
+              <span class="tag">publik</span>
+              <span class="tag">JSON only</span>
+            </div>
+          </div>
+          <button id="btnLogout" class="btn-danger">Keluar</button>
+        `;
+        $('#btnLogout').onclick = () => auth.logout();
+      } else {
+        el.innerHTML = `
+          <input id="inUser" type="text" placeholder="Username" />
+          <input id="inPass" type="password" placeholder="Password (mock)" />
+          <button id="btnLogin">Login</button>
+          <button id="btnGuest" class="btn-secondary">Guest</button>
+        `;
+        $('#btnLogin').onclick = () => {
+          const username = $('#inUser').value.trim();
+          if(!username) return alert('Masukkan username');
+          auth.login({ username });
+        }
+        $('#btnGuest').onclick = () => auth.login({ username:'guest' });
+      }
+    }
+
+    // == Data: Models, Templates, Q&A blueprints ==
+    const DATA = {
+      types: [
+        { id:'image', name:'Gambar' },
+        { id:'text', name:'Teks' },
+        { id:'music', name:'Musik / Audio' },
+        { id:'video', name:'Video' },
+        { id:'multimodal', name:'Multimodal' },
+      ],
+      models: {
+        image: ['MidJourney', 'Stable Diffusion', 'DALL·E'],
+        text: ['ChatGPT', 'Claude', 'Gemini'],
+        music: ['Suno', 'Udio', 'Stable Audio'],
+        video: ['Pika', 'Runway', 'Kling'],
+        multimodal: ['GPT-Vision', 'Gemini Advanced', 'Claude Vision']
+      },
+      templates: [
+        {
+          id:'img-illustration', type:'image', name:'Ilustrasi Fantasy',
+          qa:[
+            { key:'subject', label:'Subjek utama', ph:'ksatria berzirah hitam' },
+            { key:'style', label:'Gaya visual', ph:'pixel art 16-bit / studio ghibli / photorealistic' },
+            { key:'mood', label:'Mood / suasana', ph:'epic, misty, dramatic lighting' },
+            { key:'palette', label:'Palet warna (opsional)', ph:'ungu neon, cyan lembut' },
+            { key:'camera', label:'Komposisi / kamera (opsional)', ph:'wide shot, rule of thirds' }
+          ],
+          render: a => `(${a.subject}) | style: ${a.style} | mood: ${a.mood}${a.palette?` | palette: ${a.palette}`:''}${a.camera?` | camera: ${a.camera}`:''} --quality high --ar 16:9`
+        },
+        {
+          id:'txt-blog', type:'text', name:'Artikel Blog SEO',
+          qa:[
+            { key:'topic', label:'Topik', ph:'belajar AI untuk pemula' },
+            { key:'audience', label:'Audiens', ph:'pelajar SMA / profesional' },
+            { key:'tone', label:'Nada tulisan', ph:'ramah, informatif' },
+            { key:'structure', label:'Struktur', ph:'pendahuluan, poin-poin, ringkasan' }
+          ],
+          render: a => `Tulis artikel ${a.topic} untuk audiens ${a.audience} dengan nada ${a.tone}. Struktur: ${a.structure}. Sertakan contoh praktis dan langkah-langkah.`
+        },
+        {
+          id:'mus-track', type:'music', name:'Brief Musik Atmosferik',
+          qa:[
+            { key:'genre', label:'Genre', ph:'ambient synthwave' },
+            { key:'bpm', label:'Tempo/BPM (opsional)', ph:'90 BPM' },
+            { key:'instruments', label:'Instrumen kunci', ph:'synth pad, bass analog, drum minimal' },
+            { key:'mood', label:'Mood', ph:'melankolis, futuristik' }
+          ],
+          render: a => `Genre: ${a.genre}; Mood: ${a.mood}; Instrumen: ${a.instruments}${a.bpm?`; Tempo: ${a.bpm}`:''}. Buat aransemen 60 detik dengan build ringan dan ending bersih.`
+        },
+        {
+          id:'vid-ad', type:'video', name:'Video Iklan 10 Detik',
+          qa:[
+            { key:'product', label:'Produk', ph:'aplikasi belajar bahasa' },
+            { key:'usp', label:'Keunggulan utama', ph:'AI tutor 24/7' },
+            { key:'style', label:'Gaya visual', ph:'warna cerah, motion bold' },
+            { key:'cta', label:'CTA', ph:'Coba gratis sekarang' }
+          ],
+          render: a => `Storyboard 10 detik: Produk ${a.product}. Tonjolkan ${a.usp}. Gaya: ${a.style}. Tutup dengan CTA: ${a.cta}. Rasio 9:16.`
+        },
+        {
+          id:'mm-product', type:'multimodal', name:'Brief Produk (Teks+Gambar)',
+          qa:[
+            { key:'product', label:'Nama produk', ph:'Smartwatch Aurora' },
+            { key:'audience', label:'Audiens', ph:'atlet lari pemula' },
+            { key:'visual', label:'Arah visual', ph:'minimalis, bold color' },
+            { key:'copy', label:'Copy utama', ph:'Lari lebih cerdas, bukan lebih berat.' }
+          ],
+          render: a => `Tulis copy dan buat konsep visual untuk ${a.product} ke audiens ${a.audience}. Visual: ${a.visual}. Copy utama: "${a.copy}". Sertakan 3 variasi.`
+        }
+      ]
+    }
+
+    // == State & Storage ==
+    const Store = {
+      key:'ps_data_v1',
+      load(){ return JSON.parse(localStorage.getItem(this.key) || '{"prompts":[]}'); },
+      save(data){ localStorage.setItem(this.key, JSON.stringify(data)); },
+      addPrompt(p){ const db=this.load(); db.prompts.unshift(p); this.save(db); renderLibrary(); }
+    }
+
+    let currentType = 'image';
+
+    function init(){
+      renderAuth();
+      renderTypeTabs();
+      renderModels();
+      renderTemplates();
+      renderQA();
+      renderLibrary();
+      bindActions();
+    }
+
+    function renderTypeTabs(){
+      const wrap = $('#typeTabs');
+      wrap.innerHTML = '';
+      DATA.types.forEach(t => {
+        const b = document.createElement('button');
+        b.className = 'tab' + (t.id===currentType?' active':'');
+        b.textContent = t.name;
+        b.onclick = () => { currentType = t.id; renderTypeTabs(); renderModels(); renderTemplates(); renderQA(true); };
+        wrap.appendChild(b);
+      })
+    }
+
+    function renderModels(){
+      const sel = $('#modelSelect');
+      sel.innerHTML = '';
+      DATA.models[currentType].forEach(m => {
+        const o = document.createElement('option'); o.value = m; o.textContent = m; sel.appendChild(o);
+      })
+    }
+
+    function renderTemplates(){
+      const sel = $('#templateSelect'); sel.innerHTML = '';
+      const list = DATA.templates.filter(t => t.type===currentType);
+      list.forEach(t => { const o=document.createElement('option'); o.value=t.id; o.textContent=t.name; sel.appendChild(o); })
+    }
+
+    function activeTemplate(){
+      const id = $('#templateSelect').value || DATA.templates.find(t=>t.type===currentType)?.id;
+      return DATA.templates.find(t => t.id===id) || DATA.templates.find(t=>t.type===currentType);
+    }
+
+    function renderQA(resetValues=false){
+      const tpl = activeTemplate();
+      const host = $('#qaArea');
+      if(!tpl){ host.innerHTML = '<div class="small">Belum ada template untuk jenis ini.</div>'; return; }
+      const exist = {}; if(!resetValues){ $$('#qaArea input').forEach(i=>exist[i.name]=i.value); }
+      let html = '';
+      tpl.qa.forEach(q => {
+        html += `<label>${q.label}</label><input type="text" name="${q.key}" placeholder="${q.ph||''}" value="${exist[q.key]||''}"/>`;
+      });
+
+      // Q&A Builder — pertanyaan umum tambahan
+      html += `
+        <div class="row">
+          <div>
+            <label>Gaya/Tone Tambahan (opsional)</label>
+            <input type="text" name="tone" placeholder="mis. sinematik, realistis, humoris" />
+          </div>
+          <div>
+            <label>Kendala/Aturan (opsional)</label>
+            <input type="text" name="constraints" placeholder="mis. tanpa watermark, ramah anak, <= 150 kata" />
+          </div>
+        </div>
+      `;
+
+      host.innerHTML = html;
+    }
+
+    function buildPrompt(){
+      const t = activeTemplate();
+      if(!t) return;
+      const a = {};
+      $$('#qaArea input').forEach(i=> a[i.name]=i.value.trim());
+      let prompt = t.render(a);
+      if(a.tone) prompt += ` | tone: ${a.tone}`;
+      if(a.constraints) prompt += ` | constraints: ${a.constraints}`;
+      $('#output').value = prompt;
+      return prompt;
+    }
+
+    function copyOutput(){
+      const text = $('#output').value;
+      if(!text) return alert('Belum ada prompt untuk disalin.');
+      navigator.clipboard.writeText(text).then(()=>{
+        toast('Prompt disalin ke clipboard');
+      });
+    }
+
+    function savePrompt(){
+      if(!auth.user) return alert('Silakan login (boleh Guest).');
+      const text = $('#output').value.trim();
+      if(!text) return alert('Bangun prompt dulu ya.');
+      const meta = {
+        id: 'p_'+Date.now(),
+        user: auth.user.username,
+        type: currentType,
+        model: $('#modelSelect').value,
+        template: activeTemplate().name,
+        text,
+        tags: extractTags(text),
+        createdAt: new Date().toISOString()
+      };
+      Store.addPrompt(meta);
+      toast('Tersimpan ke Library');
+    }
+
+    function extractTags(text){
+      const words = text.toLowerCase().match(/[a-z0-9\-]{4,}/g) || [];
+      const common = new Set(['with','that','this','untuk','dengan','make','buat','bisa','anda','anda.','tone','style','mood','copy','video','music','foto','gambar']);
+      const tags = Array.from(new Set(words.filter(w=>!common.has(w)).slice(0,8)));
+      return tags;
+    }
+
+    function renderLibrary(){
+      const db = Store.load();
+      const q = $('#search').value?.toLowerCase() || '';
+      const list = $('#libraryList');
+      list.innerHTML = '';
+      const filtered = db.prompts.filter(p => !q || p.text.toLowerCase().includes(q) || p.tags.some(t=>t.includes(q)));
+      if(filtered.length===0){ list.innerHTML = '<div class="small">Belum ada item. Simpan prompt untuk muncul di sini.</div>'; return; }
+      filtered.forEach(p => {
+        const el = document.createElement('div'); el.className = 'item';
+        el.innerHTML = `
+          <h4>${p.template} · <span class="small">${p.model}</span></h4>
+          <div class="chips" style="margin-bottom:8px;">${p.tags.map(t=>`<span class='tag'>#${t}</span>`).join(' ')}</div>
+          <div class="small" style="opacity:.9; margin-bottom:8px;">${new Date(p.createdAt).toLocaleString()}</div>
+          <textarea readonly>${p.text}</textarea>
+          <div class="row" style="margin-top:8px; gap:8px;">
+            <button data-copy="${p.id}" class="btn-ok">Copy</button>
+            <button data-delete="${p.id}" class="btn-danger">Hapus</button>
+          </div>
+        `;
+        list.appendChild(el);
+      })
+      // bind item buttons
+      $$('[data-copy]').forEach(b=> b.onclick = (e)=>{
+        const id = e.currentTarget.getAttribute('data-copy');
+        const db = Store.load();
+        const p = db.prompts.find(x=>x.id===id);
+        if(p){ navigator.clipboard.writeText(p.text); toast('Prompt disalin'); }
+      });
+      $$('[data-delete]').forEach(b=> b.onclick = (e)=>{
+        const id = e.currentTarget.getAttribute('data-delete');
+        const db = Store.load();
+        db.prompts = db.prompts.filter(x=>x.id!==id);
+        Store.save(db); renderLibrary();
+      });
+    }
+
+    function bindActions(){
+      $('#templateSelect').onchange = ()=> renderQA(true);
+      $('#btnBuild').onclick = buildPrompt;
+      $('#btnCopy').onclick = copyOutput;
+      $('#btnSave').onclick = savePrompt;
+      $('#search').oninput = renderLibrary;
+      document.addEventListener('keydown', (e)=>{
+        if((e.ctrlKey||e.metaKey) && e.key==='Enter'){ e.preventDefault(); buildPrompt(); }
+        if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='c'){ if(document.activeElement!==$('#output')) return; e.preventDefault(); copyOutput(); }
+      })
+      $('#btnExport').onclick = ()=>{
+        const data = Store.load();
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href=url; a.download = 'promptsmith_export.json'; a.click(); URL.revokeObjectURL(url);
+      };
+      $('#btnImport').onclick = ()=> $('#fileImport').click();
+      $('#fileImport').onchange = (e)=>{
+        const file = e.target.files[0]; if(!file) return;
+        const reader = new FileReader();
+        reader.onload = ()=>{
+          try{ const data = JSON.parse(reader.result); if(!data.prompts) throw new Error('format'); Store.save(data); renderLibrary(); toast('Import sukses'); }
+          catch{ alert('File tidak valid. Pastikan JSON berisi { prompts: [...] }'); }
+        };
+        reader.readAsText(file);
+      }
+    }
+
+    function toast(msg){
+      const t = document.createElement('div');
+      t.textContent = msg; t.style.cssText = `position:fixed; bottom:20px; left:50%; transform:translateX(-50%); padding:10px 14px; border-radius:12px; background:linear-gradient(90deg,#7c4dff,#00e5ff); color:#0b0d1a; font-weight:700; box-shadow:${getComputedStyle(document.body).getPropertyValue('--shadow')}`;
+      document.body.appendChild(t); setTimeout(()=>{ t.remove(); }, 1800);
+    }
+
+    // Boot
+    init();
+  </script>
+</body>
+</html>
